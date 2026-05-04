@@ -1,0 +1,603 @@
+{% extends "base.html" %}
+
+{% block page_title %}Diagnostic Workbench{% endblock %}
+{% block page_subtitle %}Upload a leaf image for AI-powered yellow spot disease detection{% endblock %}
+
+{% block content %}
+<style>
+  /* ─── Layout ─── */
+  .workbench-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media(max-width: 1100px) {
+    .workbench-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ─── Cards ─── */
+  .card {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .card:hover {
+    border-color: var(--border-light);
+    box-shadow: var(--shadow-md);
+  }
+  .card-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.02);
+  }
+  .card-title {
+    font-size: 14px; font-weight: 700;
+    color: var(--text-primary);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card-title i { color: var(--brand-primary); }
+  .card-badge {
+    font-size: 11px; font-weight: 700;
+    padding: 4px 10px; border-radius: 6px;
+    background: rgba(34,197,94,0.1);
+    color: var(--brand-primary);
+    border: 1px solid rgba(34,197,94,0.2);
+    letter-spacing: 0.5px;
+  }
+  .card-body { padding: 24px; }
+
+  /* ─── Upload Zone ─── */
+  .upload-zone {
+    border: 2px dashed rgba(255,255,255,0.1);
+    border-radius: 12px;
+    text-align: center;
+    padding: 52px 24px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    background: rgba(255,255,255,0.02);
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at center, rgba(34,197,94,0.05) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .upload-zone:hover::before, .upload-zone.dragover::before { opacity: 1; }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--brand-primary);
+    background: rgba(34,197,94,0.03);
+    box-shadow: 0 0 30px rgba(34,197,94,0.08);
+  }
+
+  .upload-icon-wrap {
+    width: 72px; height: 72px;
+    background: linear-gradient(135deg, rgba(34,197,94,0.15), rgba(6,182,212,0.15));
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 20px;
+    border: 1px solid rgba(34,197,94,0.2);
+    font-size: 28px;
+    transition: transform 0.3s;
+  }
+  .upload-zone:hover .upload-icon-wrap { transform: scale(1.05); }
+  .upload-main-text {
+    font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;
+  }
+  .upload-sub-text {
+    font-size: 13px; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.5;
+  }
+  .upload-formats {
+    display: flex; gap: 8px; justify-content: center; margin-bottom: 24px;
+  }
+  .format-chip {
+    padding: 4px 10px; border-radius: 6px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border-light);
+    font-size: 11px; font-weight: 700;
+    color: var(--text-secondary); letter-spacing: 0.5px;
+  }
+
+  /* ─── Buttons ─── */
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, var(--brand-primary), #16a34a);
+    color: #000; border: none; padding: 11px 24px;
+    border-radius: 9px; font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: all 0.25s;
+    box-shadow: 0 4px 15px rgba(34,197,94,0.3);
+    font-family: inherit;
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(34,197,94,0.4);
+    background: linear-gradient(135deg, #4ade80, #22c55e);
+  }
+  .btn-secondary {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: transparent; color: var(--text-secondary);
+    border: 1px solid var(--border-light);
+    padding: 11px 20px; border-radius: 9px;
+    font-weight: 600; font-size: 13px; cursor: pointer;
+    transition: all 0.2s; font-family: inherit;
+  }
+  .btn-secondary:hover {
+    background: rgba(255,255,255,0.05);
+    color: var(--text-primary);
+  }
+
+  /* ─── Preview ─── */
+  #preview-container { display: none; animation: fadeUp 0.4s ease; }
+  .preview-img-wrap {
+    width: 100%; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    position: relative;
+  }
+  #preview {
+    width: 100%; max-height: 280px;
+    object-fit: cover; display: block;
+  }
+  .preview-overlay {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.7));
+    padding: 12px 16px;
+    font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.8);
+  }
+  .preview-actions { display: flex; gap: 12px; }
+
+  /* ─── Loader ─── */
+  #loader { display: none; text-align: center; padding: 56px 0; animation: fadeUp 0.3s; }
+  .loader-brain {
+    width: 64px; height: 64px;
+    margin: 0 auto 20px;
+    position: relative;
+  }
+  .loader-ring {
+    width: 64px; height: 64px;
+    border: 3px solid rgba(34,197,94,0.15);
+    border-top-color: var(--brand-primary);
+    border-right-color: var(--brand-accent);
+    border-radius: 50%;
+    animation: dualSpin 1.2s linear infinite;
+  }
+  .loader-dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px;
+  }
+  @keyframes dualSpin { 100% { transform: rotate(360deg); } }
+  .loader-title { font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+  .loader-sub {
+    font-size: 13px; color: var(--text-muted);
+  }
+  .loader-steps {
+    margin-top: 20px;
+    display: flex; flex-direction: column; gap: 6px; max-width: 240px; margin-left: auto; margin-right: auto;
+  }
+  .loader-step {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12px; font-weight: 500; color: var(--text-muted);
+    padding: 6px 12px; border-radius: 8px;
+    background: rgba(255,255,255,0.02);
+  }
+  .loader-step.active { color: var(--brand-primary); background: rgba(34,197,94,0.08); }
+  .loader-step i { font-size: 11px; }
+
+  /* ─── Results ─── */
+  #results-pane { display: none; animation: fadeUp 0.5s ease; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Diagnosis Banner */
+  .diagnosis-banner {
+    border-radius: 12px; padding: 20px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; border: 1px solid;
+    background: linear-gradient(135deg, rgba(34,197,94,0.08), rgba(6,182,212,0.08));
+  }
+  .diagnosis-banner.healthy {
+    border-color: rgba(34,197,94,0.3);
+    background: linear-gradient(135deg, rgba(34,197,94,0.1), rgba(34,197,94,0.05));
+  }
+  .diagnosis-banner.mild {
+    border-color: rgba(245,158,11,0.3);
+    background: linear-gradient(135deg, rgba(245,158,11,0.1), rgba(245,158,11,0.05));
+  }
+  .diagnosis-banner.severe {
+    border-color: rgba(239,68,68,0.3);
+    background: linear-gradient(135deg, rgba(239,68,68,0.1), rgba(239,68,68,0.05));
+  }
+  .diag-label { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .diag-class { font-size: 22px; font-weight: 800; font-family: 'Outfit', sans-serif; }
+  .diag-class.healthy { color: var(--brand-primary); }
+  .diag-class.mild { color: var(--brand-warn); }
+  .diag-class.severe { color: var(--brand-danger); }
+
+  /* Confidence Bar */
+  .conf-wrap { text-align: right; }
+  .conf-label { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+  .conf-value { font-size: 28px; font-weight: 800; font-family: 'Outfit', sans-serif; color: var(--text-primary); }
+  .conf-bar-track {
+    height: 6px; background: rgba(255,255,255,0.08);
+    border-radius: 3px; margin-top: 6px; width: 120px; margin-left: auto;
+    overflow: hidden;
+  }
+  .conf-bar-fill {
+    height: 100%; border-radius: 3px;
+    background: linear-gradient(90deg, var(--brand-primary), var(--brand-accent));
+    width: 0%;
+    transition: width 1s ease;
+    box-shadow: 0 0 8px var(--brand-primary-glow);
+  }
+
+  /* Heatmap Grid */
+  .img-comparison {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 16px; margin-bottom: 20px;
+  }
+  .img-panel {
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+    position: relative;
+  }
+  .img-panel-label {
+    position: absolute; top: 10px; left: 10px;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(4px);
+    padding: 4px 10px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.9);
+    border: 1px solid rgba(255,255,255,0.1);
+    z-index: 1;
+  }
+  .img-panel img {
+    width: 100%; aspect-ratio: 1; object-fit: cover; display: block;
+  }
+
+  /* Treatment Box */
+  .treatment-box {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .treatment-header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px; padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .treatment-header i { color: var(--brand-primary); font-size: 14px; }
+  .treatment-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+  .treatment-action {
+    display: inline-block; padding: 4px 10px; border-radius: 6px;
+    background: rgba(34,197,94,0.1); color: var(--brand-primary);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+    border: 1px solid rgba(34,197,94,0.2);
+    margin-left: auto;
+  }
+
+  .status-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 14px; }
+
+  .tips-list { display: flex; flex-direction: column; gap: 8px; }
+  .tip-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 10px 12px; border-radius: 8px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04);
+    font-size: 13px; color: var(--text-secondary); line-height: 1.5;
+    transition: background 0.2s;
+  }
+  .tip-item:hover { background: rgba(34,197,94,0.05); }
+  .tip-icon { color: var(--brand-primary); flex-shrink: 0; margin-top: 2px; font-size: 12px; }
+
+  /* Info section before scan */
+  .pre-scan-info {
+    margin-top: 24px;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .info-chip {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px; border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+  }
+  .info-chip i { color: var(--brand-accent); font-size: 13px; width: 16px; }
+  .info-chip-text { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+  .info-chip-text strong { display: block; color: var(--text-primary); font-size: 13px; margin-bottom: 1px; }
+</style>
+
+<!-- ─── Info Banner ─── -->
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px 24px; background: linear-gradient(135deg, rgba(34,197,94,0.06), rgba(6,182,212,0.06)); border: 1px solid rgba(34,197,94,0.15); border-radius: 14px; margin-bottom: 24px;">
+  <div style="font-size: 28px;">🌿</div>
+  <div>
+    <div style="font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 2px;">AI-Powered Cassava Yellow Spot Detection</div>
+    <div style="font-size: 13px; color: var(--text-muted);">Upload a leaf photograph to instantly classify the disease severity using our trained CNN model with Grad-CAM visualization.</div>
+  </div>
+  <div style="margin-left: auto; display: flex; gap: 24px; flex-shrink: 0;">
+    <div style="text-align: center;">
+      <div style="font-size: 18px; font-weight: 800; color: var(--brand-primary); font-family: 'Outfit', sans-serif;">3</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Classes</div>
+    </div>
+    <div style="text-align: center;">
+      <div style="font-size: 18px; font-weight: 800; color: var(--brand-accent); font-family: 'Outfit', sans-serif;">CNN</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Model</div>
+    </div>
+    <div style="text-align: center;">
+      <div style="font-size: 18px; font-weight: 800; color: var(--brand-warn); font-family: 'Outfit', sans-serif;">XAI</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Grad-CAM</div>
+    </div>
+  </div>
+</div>
+
+<div class="workbench-grid">
+
+  <!-- Left: Upload -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-upload"></i> Image Input</div>
+      <span class="card-badge">READY</span>
+    </div>
+    <div class="card-body">
+
+      <!-- Drop Zone -->
+      <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon-wrap">🌿</div>
+        <div class="upload-main-text">Drop your leaf image here</div>
+        <div class="upload-sub-text">Photograph the leaf clearly against a neutral background<br>for best classification accuracy.</div>
+        <div class="upload-formats">
+          <span class="format-chip">JPG</span>
+          <span class="format-chip">PNG</span>
+          <span class="format-chip">Max 10MB</span>
+        </div>
+        <input type="file" id="fileInput" accept="image/jpeg,image/png" style="display:none" onchange="handleDocs(event)">
+        <button class="btn-primary" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+          <i class="fa-solid fa-folder-open"></i> Browse Files
+        </button>
+      </div>
+
+      <!-- Preview -->
+      <div id="preview-container">
+        <div class="preview-img-wrap">
+          <img id="preview" src="" alt="Leaf preview">
+          <div class="preview-overlay"><i class="fa-solid fa-eye"></i> Preview — Ready for analysis</div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn-primary" onclick="execInference()">
+            <i class="fa-solid fa-brain"></i> Run AI Diagnosis
+          </button>
+          <button class="btn-secondary" onclick="resetUplink()">
+            <i class="fa-solid fa-rotate-left"></i> Reset
+          </button>
+        </div>
+      </div>
+
+      <!-- Loader -->
+      <div id="loader">
+        <div class="loader-brain">
+          <div class="loader-ring"></div>
+          <div class="loader-dot">🧬</div>
+        </div>
+        <div class="loader-title">Analyzing Leaf...</div>
+        <div class="loader-sub">Neural network inference in progress</div>
+        <div class="loader-steps">
+          <div class="loader-step active"><i class="fa-solid fa-circle-notch fa-spin"></i> Preprocessing image tensor</div>
+          <div class="loader-step" id="step2"><i class="fa-solid fa-microchip"></i> Running CNN inference</div>
+          <div class="loader-step" id="step3"><i class="fa-solid fa-fire"></i> Generating Grad-CAM heatmap</div>
+        </div>
+      </div>
+
+      <!-- Pre-scan Info -->
+      <div class="pre-scan-info" id="preScanInfo">
+        <div class="info-chip">
+          <i class="fa-solid fa-leaf"></i>
+          <div class="info-chip-text">
+            <strong>Healthy</strong>
+            No disease markers detected
+          </div>
+        </div>
+        <div class="info-chip">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <div class="info-chip-text">
+            <strong>Mild Yellow Spot</strong>
+            Early-stage infection, treatable
+          </div>
+        </div>
+        <div class="info-chip">
+          <i class="fa-solid fa-virus"></i>
+          <div class="info-chip-text">
+            <strong>Severe Yellow Spot</strong>
+            Significant leaf damage
+          </div>
+        </div>
+        <div class="info-chip">
+          <i class="fa-solid fa-camera"></i>
+          <div class="info-chip-text">
+            <strong>Best Results</strong>
+            Bright, clear leaf photos
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Right: Results -->
+  <div class="card" id="results-pane">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-chart-bar"></i> Diagnosis Results</div>
+      <button onclick="resetUplink()" class="btn-secondary" style="padding: 6px 14px; font-size: 12px;">
+        <i class="fa-solid fa-rotate"></i> New Scan
+      </button>
+    </div>
+    <div class="card-body">
+
+      <!-- Diagnosis Banner -->
+      <div class="diagnosis-banner" id="diagBanner">
+        <div>
+          <div class="diag-label">Classification Result</div>
+          <div class="diag-class" id="resClass">--</div>
+        </div>
+        <div class="conf-wrap">
+          <div class="conf-label">Confidence Score</div>
+          <div class="conf-value"><span id="resConf">--</span>%</div>
+          <div class="conf-bar-track">
+            <div class="conf-bar-fill" id="confBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Image Comparison -->
+      <div class="img-comparison">
+        <div class="img-panel">
+          <div class="img-panel-label">📷 Original</div>
+          <img id="imgSrc" src="" alt="Source">
+        </div>
+        <div class="img-panel">
+          <div class="img-panel-label">🔥 Grad-CAM</div>
+          <img id="imgHeat" src="" alt="Heatmap">
+        </div>
+      </div>
+
+      <!-- Treatment Recommendations -->
+      <div class="treatment-box">
+        <div class="treatment-header">
+          <i class="fa-solid fa-stethoscope"></i>
+          <span class="treatment-title">Treatment Recommendations</span>
+          <span class="treatment-action" id="resAction"></span>
+        </div>
+        <div class="status-desc" id="resStatus"></div>
+        <div class="tips-list" id="tipsNode"></div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const dz = document.getElementById('dropZone');
+
+  ['dragenter','dragover','dragleave','drop'].forEach(e => {
+    dz.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); });
+    document.body.addEventListener(e, ev => { ev.preventDefault(); ev.stopPropagation(); });
+  });
+  ['dragenter','dragover'].forEach(e => dz.addEventListener(e, () => dz.classList.add('dragover')));
+  ['dragleave','drop'].forEach(e => dz.addEventListener(e, () => dz.classList.remove('dragover')));
+
+  dz.addEventListener('drop', e => {
+    if(e.dataTransfer.files.length) {
+      document.getElementById('fileInput').files = e.dataTransfer.files;
+      handleDocs({ target: document.getElementById('fileInput') });
+    }
+  });
+
+  function handleDocs(e) {
+    const f = e.target.files[0];
+    if(!f || (!f.type.match('image/jpeg') && !f.type.match('image/png'))) {
+      alert('Please upload a JPG or PNG image file.');
+      return;
+    }
+    dz.style.display = 'none';
+    document.getElementById('preScanInfo').style.display = 'none';
+    const r = new FileReader();
+    r.onload = ev => {
+      document.getElementById('preview').src = ev.target.result;
+      document.getElementById('preview-container').style.display = 'block';
+      document.getElementById('results-pane').style.display = 'none';
+    };
+    r.readAsDataURL(f);
+  }
+
+  function resetUplink() {
+    document.getElementById('fileInput').value = '';
+    document.getElementById('preview-container').style.display = 'none';
+    document.getElementById('results-pane').style.display = 'none';
+    document.getElementById('loader').style.display = 'none';
+    document.getElementById('preScanInfo').style.display = 'grid';
+    dz.style.display = 'block';
+  }
+
+  async function execInference() {
+    const f = document.getElementById('fileInput').files[0];
+    if(!f) return;
+
+    document.getElementById('preview-container').style.display = 'none';
+    document.getElementById('loader').style.display = 'block';
+
+    // Simulate step progression
+    setTimeout(() => {
+      document.getElementById('step2').classList.add('active');
+    }, 700);
+    setTimeout(() => {
+      document.getElementById('step3').classList.add('active');
+    }, 1400);
+
+    const fd = new FormData();
+    fd.append('file', f);
+
+    try {
+      const [resp] = await Promise.all([
+        fetch('/predict', { method: 'POST', body: fd }),
+        new Promise(r => setTimeout(r, 1800))
+      ]);
+      if(!resp.ok) throw new Error('Inference error from server.');
+      const d = await resp.json();
+      if(d.error) throw new Error(d.error);
+
+      // Apply classification styling
+      const cls = d.class;
+      const rc = document.getElementById('resClass');
+      const banner = document.getElementById('diagBanner');
+      rc.textContent = cls;
+      rc.className = 'diag-class';
+      banner.className = 'diagnosis-banner';
+      if(cls.includes('Healthy')) { rc.classList.add('healthy'); banner.classList.add('healthy'); }
+      else if(cls.includes('Mild')) { rc.classList.add('mild'); banner.classList.add('mild'); }
+      else { rc.classList.add('severe'); banner.classList.add('severe'); }
+
+      document.getElementById('resConf').textContent = d.confidence;
+      // Animate confidence bar
+      setTimeout(() => {
+        document.getElementById('confBar').style.width = d.confidence + '%';
+      }, 100);
+
+      document.getElementById('imgSrc').src = d.original;
+      document.getElementById('imgHeat').src = d.heatmap + '?v=' + Date.now();
+      document.getElementById('resAction').textContent = d.action;
+      document.getElementById('resStatus').textContent = d.status;
+
+      const tipsNode = document.getElementById('tipsNode');
+      tipsNode.innerHTML = '';
+      const icons = ['fa-droplet', 'fa-flask', 'fa-shield-halved', 'fa-rotate'];
+      if(d.tips) d.tips.forEach((t, i) => {
+        const div = document.createElement('div');
+        div.className = 'tip-item';
+        div.innerHTML = `<i class="fa-solid ${icons[i % icons.length]} tip-icon"></i><span>${t}</span>`;
+        tipsNode.appendChild(div);
+      });
+
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('results-pane').style.display = 'block';
+
+      // Reset steps
+      ['step2','step3'].forEach(id => document.getElementById(id).classList.remove('active'));
+
+    } catch(err) {
+      alert(err.message);
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('preview-container').style.display = 'block';
+      ['step2','step3'].forEach(id => document.getElementById(id).classList.remove('active'));
+    }
+  }
+</script>
+{% endblock %}

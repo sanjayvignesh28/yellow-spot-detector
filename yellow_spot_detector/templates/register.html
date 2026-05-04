@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block auth_content %}
+<style>
+  /* Identical to login.html shared styles */
+  .auth-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+    position: relative;
+    overflow: hidden;
+  }
+  .orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.4; animation: float 8s ease-in-out infinite; }
+  .orb1 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(34,197,94,0.3), transparent); top: -100px; left: -100px; animation-delay: 0s; }
+  .orb2 { width: 300px; height: 300px; background: radial-gradient(circle, rgba(6,182,212,0.2), transparent); bottom: -50px; right: -50px; animation-delay: -3s; }
+  .orb3 { width: 250px; height: 250px; background: radial-gradient(circle, rgba(34,197,94,0.15), transparent); bottom: 100px; left: 100px; animation-delay: -6s; }
+  @keyframes float {
+    0%,100% { transform: translate(0,0) scale(1); }
+    33% { transform: translate(15px,-20px) scale(1.05); }
+    66% { transform: translate(-10px,10px) scale(0.95); }
+  }
+  .auth-hero { position: relative; z-index: 1; text-align: center; }
+  .hero-logo {
+    width: 80px; height: 80px;
+    background: linear-gradient(135deg, #22c55e, #06b6d4);
+    border-radius: 24px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    margin: 0 auto 28px;
+    box-shadow: 0 0 40px rgba(34,197,94,0.4), 0 20px 40px rgba(0,0,0,0.3);
+    animation: logoGlow 3s ease-in-out infinite alternate;
+  }
+  @keyframes logoGlow {
+    from { box-shadow: 0 0 30px rgba(34,197,94,0.3), 0 15px 30px rgba(0,0,0,0.3); }
+    to { box-shadow: 0 0 60px rgba(34,197,94,0.5), 0 20px 40px rgba(0,0,0,0.4); }
+  }
+  .hero-title { font-family: 'Outfit', sans-serif; font-size: 36px; font-weight: 800; color: #fff; letter-spacing: -1px; margin-bottom: 12px; line-height: 1.1; }
+  .hero-title span { background: linear-gradient(135deg, #22c55e, #06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero-desc { font-size: 15px; color: #64748b; line-height: 1.6; max-width: 360px; margin: 0 auto 40px; }
+
+  .steps { display: flex; flex-direction: column; gap: 12px; max-width: 320px; margin: 0 auto; }
+  .step {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 18px; border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+  }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: linear-gradient(135deg, #22c55e, #06b6d4);
+    color: #000; font-size: 12px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-text { font-size: 13px; color: #64748b; }
+  .step-text strong { display: block; color: #94a3b8; margin-bottom: 2px; }
+
+  .auth-right {
+    width: 460px;
+    background: #0f1923;
+    display: flex; align-items: center; justify-content: center;
+    padding: 48px 44px;
+    border-left: 1px solid rgba(255,255,255,0.06);
+    flex-shrink: 0;
+  }
+  .auth-form-wrap { width: 100%; }
+  .form-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
+  .form-logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, #22c55e, #06b6d4);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 0 15px rgba(34,197,94,0.3);
+  }
+  .form-logo-text { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 700; color: #fff; }
+  .form-logo-sub { font-size: 11px; color: #22c55e; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+  .form-title { font-size: 24px; font-weight: 800; color: #f0f8ff; margin-bottom: 6px; font-family: 'Outfit', sans-serif; }
+  .form-subtitle { font-size: 14px; color: #4a6478; margin-bottom: 32px; line-height: 1.5; }
+
+  .field-group { margin-bottom: 18px; }
+  .field-label { display: block; font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .field-input-wrap { position: relative; }
+  .field-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #4a6478; font-size: 14px; pointer-events: none; transition: color 0.2s; }
+  .field-input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #f0f8ff;
+    padding: 13px 14px 13px 42px;
+    border-radius: 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    transition: all 0.2s;
+  }
+  .field-input:focus {
+    outline: none;
+    border-color: #22c55e;
+    background: rgba(34,197,94,0.04);
+    box-shadow: 0 0 0 3px rgba(34,197,94,0.1);
+  }
+  .field-input::placeholder { color: #2d4154; }
+
+  .field-hint { font-size: 11px; color: #2d4154; margin-top: 6px; padding-left: 2px; }
+
+  .btn-auth {
+    width: 100%;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: #000; border: none;
+    padding: 14px; border-radius: 10px;
+    font-weight: 800; font-size: 14px;
+    cursor: pointer; transition: all 0.25s;
+    font-family: 'Inter', sans-serif;
+    letter-spacing: 0.3px;
+    box-shadow: 0 4px 20px rgba(34,197,94,0.35);
+    margin-top: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-auth:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(34,197,94,0.45); background: linear-gradient(135deg, #4ade80, #22c55e); }
+
+  .auth-divider { text-align: center; margin: 24px 0; font-size: 13px; color: #2d4154; display: flex; align-items: center; gap: 12px; }
+  .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.06); }
+
+  .auth-redirect {
+    text-align: center; font-size: 13px; color: #4a6478;
+    background: rgba(255,255,255,0.02);
+    padding: 14px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .auth-redirect a { color: #22c55e; text-decoration: none; font-weight: 700; }
+  .auth-redirect a:hover { text-decoration: underline; }
+
+  .flash-box { margin-bottom: 20px; }
+  .flash-box li { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); color: #f87171; padding: 12px 14px; border-radius: 10px; list-style: none; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+</style>
+
+<div class="auth-left">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+  <div class="auth-hero">
+    <div class="hero-logo">🍃</div>
+    <div class="hero-title">Join <span>LeafScan AI</span></div>
+    <div class="hero-desc">
+      Create your account and start detecting yellow spot disease in cassava leaves using AI.
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text">
+          <strong>Create your account</strong>
+          Register with a username and password
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text">
+          <strong>Upload a leaf image</strong>
+          JPG or PNG, clear and well-lit
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text">
+          <strong>Get AI diagnosis instantly</strong>
+          With Grad-CAM visualization & treatment advice
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="auth-right">
+  <div class="auth-form-wrap">
+    <div class="form-logo">
+      <div class="form-logo-icon">🍃</div>
+      <div>
+        <div class="form-logo-text">LeafScan AI</div>
+        <div class="form-logo-sub">Yellow Spot Detector</div>
+      </div>
+    </div>
+
+    <div class="form-title">Create Account</div>
+    <div class="form-subtitle">Register to access the AI diagnostic platform</div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <ul class="flash-box">
+        {% for message in messages %}
+          <li><i class="fa-solid fa-circle-exclamation"></i> {{ message }}</li>
+        {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="/register">
+      <div class="field-group">
+        <label class="field-label">Username</label>
+        <div class="field-input-wrap">
+          <i class="fa-solid fa-user field-icon"></i>
+          <input type="text" name="username" class="field-input" required autofocus placeholder="Choose a username">
+        </div>
+        <div class="field-hint">Must be unique · Letters and numbers only</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Password</label>
+        <div class="field-input-wrap">
+          <i class="fa-solid fa-lock field-icon"></i>
+          <input type="password" name="password" class="field-input" required placeholder="Create a strong password">
+        </div>
+        <div class="field-hint">At least 6 characters recommended</div>
+      </div>
+      <button type="submit" class="btn-auth">
+        <i class="fa-solid fa-user-plus"></i>
+        Create My Account
+      </button>
+    </form>
+
+    <div class="auth-divider">already registered?</div>
+
+    <div class="auth-redirect">
+      Already have an account? <a href="/login">Sign in here →</a>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

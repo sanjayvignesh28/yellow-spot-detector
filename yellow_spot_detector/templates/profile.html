@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+
+{% block page_title %}Analytics & History{% endblock %}
+{% block page_subtitle %}Your diagnostic history and performance insights{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<style>
+  /* ─── Stat Cards ─── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 28px;
+  }
+  @media(max-width: 1000px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .stat-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    display: flex; flex-direction: column;
+    transition: all 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .stat-card.total::before { background: linear-gradient(90deg, var(--brand-primary), var(--brand-accent)); }
+  .stat-card.healthy-card::before { background: var(--brand-primary); }
+  .stat-card.anomaly-card::before { background: var(--brand-danger); }
+  .stat-card.conf-card::before { background: var(--brand-accent); }
+
+  .stat-card:hover { border-color: var(--border-light); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+
+  .stat-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; margin-bottom: 16px;
+  }
+  .stat-icon.i-total { background: rgba(34,197,94,0.1); color: var(--brand-primary); }
+  .stat-icon.i-healthy { background: rgba(34,197,94,0.1); color: var(--brand-primary); }
+  .stat-icon.i-anomaly { background: rgba(239,68,68,0.1); color: var(--brand-danger); }
+  .stat-icon.i-conf { background: rgba(6,182,212,0.1); color: var(--brand-accent); }
+
+  .stat-label { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .stat-value { font-size: 32px; font-weight: 800; font-family: 'Outfit', sans-serif; color: var(--text-primary); line-height: 1; }
+  .stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+
+  /* ─── Charts Row ─── */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 18px;
+    margin-bottom: 28px;
+  }
+  @media(max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
+
+  .chart-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .chart-title {
+    font-size: 13px; font-weight: 700; color: var(--text-primary);
+    margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+  }
+  .chart-title i { color: var(--brand-primary); }
+  .chart-subtitle { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+
+  .donut-legend {
+    display: flex; flex-direction: column; gap: 8px; margin-top: 16px;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+  /* ─── History Section ─── */
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .section-title {
+    font-size: 16px; font-weight: 700; color: var(--text-primary);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-title i { color: var(--brand-primary); }
+  .record-count {
+    font-size: 12px; font-weight: 600; color: var(--text-muted);
+    background: rgba(255,255,255,0.04); padding: 4px 12px; border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+
+  .history-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+
+  .scan-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: all 0.25s;
+    display: flex; flex-direction: column;
+  }
+  .scan-card:hover {
+    border-color: var(--border-light);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .scan-images {
+    display: grid; grid-template-columns: 1fr 1fr;
+    height: 150px; position: relative;
+  }
+  .scan-images img {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .scan-images::after {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 2px;
+    background: var(--sidebar-bg);
+  }
+
+  .scan-severity-bar {
+    height: 3px;
+    background: var(--border);
+  }
+  .scan-severity-bar.healthy-bar { background: var(--brand-primary); box-shadow: 0 0 8px var(--brand-primary-glow); }
+  .scan-severity-bar.mild-bar { background: var(--brand-warn); }
+  .scan-severity-bar.severe-bar { background: var(--brand-danger); }
+
+  .scan-body { padding: 16px; flex: 1; display: flex; flex-direction: column; }
+
+  .scan-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .scan-timestamp {
+    font-size: 11px; color: var(--text-muted); font-weight: 500;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .scan-conf-badge {
+    font-size: 11px; font-weight: 700; color: var(--brand-accent);
+    background: rgba(6,182,212,0.1); padding: 3px 9px;
+    border-radius: 6px; border: 1px solid rgba(6,182,212,0.2);
+  }
+
+  .scan-diagnosis {
+    font-size: 16px; font-weight: 800;
+    font-family: 'Outfit', sans-serif;
+    margin-bottom: 6px;
+  }
+  .scan-diagnosis.healthy { color: var(--brand-primary); }
+  .scan-diagnosis.mild { color: var(--brand-warn); }
+  .scan-diagnosis.severe { color: var(--brand-danger); }
+
+  .scan-status-text {
+    font-size: 12px; color: var(--text-muted); line-height: 1.5; flex: 1;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .scan-footer {
+    border-top: 1px solid var(--border); padding-top: 12px;
+    display: flex; justify-content: flex-end;
+  }
+  .btn-delete {
+    display: flex; align-items: center; gap: 6px;
+    background: transparent; color: var(--text-muted);
+    border: 1px solid var(--border); padding: 6px 14px;
+    border-radius: 7px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; font-family: inherit;
+  }
+  .btn-delete:hover {
+    background: var(--color-severe-bg);
+    border-color: rgba(239,68,68,0.3);
+    color: var(--brand-danger);
+  }
+
+  /* Empty State */
+  .empty-state {
+    text-align: center; padding: 80px 24px;
+    background: var(--surface-card);
+    border: 2px dashed var(--border-light);
+    border-radius: var(--radius);
+  }
+  .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+  .empty-title { font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+  .empty-sub { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+  .empty-cta {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-top: 20px;
+    padding: 10px 20px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--brand-primary), #16a34a);
+    color: #000; font-weight: 700; font-size: 13px;
+    text-decoration: none;
+    box-shadow: 0 4px 15px rgba(34,197,94,0.3);
+    transition: all 0.2s;
+  }
+  .empty-cta:hover { transform: translateY(-2px); }
+</style>
+
+<!-- ─── Stat Cards ─── -->
+<div class="stat-grid">
+  <div class="stat-card total">
+    <div class="stat-icon i-total"><i class="fa-solid fa-microscope"></i></div>
+    <div class="stat-label">Total Scans</div>
+    <div class="stat-value">{{ stats.total }}</div>
+    <div class="stat-sub">All-time analyses performed</div>
+  </div>
+  <div class="stat-card healthy-card">
+    <div class="stat-icon i-healthy"><i class="fa-solid fa-leaf"></i></div>
+    <div class="stat-label">Healthy Detected</div>
+    <div class="stat-value" style="color: var(--brand-primary);">{{ stats.healthy }}</div>
+    <div class="stat-sub">
+      {% if stats.total > 0 %}{{ ((stats.healthy / stats.total) * 100) | round | int }}% of total{% else %}No data{% endif %}
+    </div>
+  </div>
+  <div class="stat-card anomaly-card">
+    <div class="stat-icon i-anomaly"><i class="fa-solid fa-virus"></i></div>
+    <div class="stat-label">Disease Detected</div>
+    <div class="stat-value" style="color: var(--brand-danger);">{{ stats.mild + stats.severe }}</div>
+    <div class="stat-sub">{{ stats.mild }} mild · {{ stats.severe }} severe</div>
+  </div>
+  <div class="stat-card conf-card">
+    <div class="stat-icon i-conf"><i class="fa-solid fa-chart-simple"></i></div>
+    <div class="stat-label">Avg Confidence</div>
+    <div class="stat-value" style="color: var(--brand-accent);">{{ stats.avg_conf }}%</div>
+    <div class="stat-sub">Model accuracy indicator</div>
+  </div>
+</div>
+
+{% if stats.total > 0 %}
+<!-- ─── Charts ─── -->
+<div class="charts-row">
+  <div class="chart-card">
+    <div class="chart-title">
+      <i class="fa-solid fa-chart-pie"></i>
+      Distribution
+    </div>
+    <canvas id="distChart" style="max-height: 200px;"></canvas>
+    <div class="donut-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div>Healthy ({{ stats.healthy }})</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Mild Yellow Spot ({{ stats.mild }})</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>Severe Yellow Spot ({{ stats.severe }})</div>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">
+      <i class="fa-solid fa-waveform-lines"></i>
+      Confidence Over Time
+      <span class="chart-subtitle">Last {{ history|length }} scans</span>
+    </div>
+    <div style="height: 220px;">
+      <canvas id="confChart"></canvas>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ─── History Grid ─── -->
+<div class="section-header">
+  <div class="section-title">
+    <i class="fa-solid fa-clock-rotate-left"></i>
+    Scan History
+  </div>
+  {% if history %}
+  <span class="record-count">{{ history|length }} records</span>
+  {% endif %}
+</div>
+
+{% if history %}
+<div class="history-grid">
+  {% for run in history %}
+  <div class="scan-card">
+    <div class="scan-images">
+      <img src="{{ run.image_path }}" alt="Original leaf">
+      <img src="{{ run.heatmap_path }}" alt="Heatmap">
+    </div>
+    <div class="scan-severity-bar
+      {% if 'Healthy' in run.diagnosis_class %}healthy-bar
+      {% elif 'Mild' in run.diagnosis_class %}mild-bar
+      {% else %}severe-bar{% endif %}">
+    </div>
+    <div class="scan-body">
+      <div class="scan-meta">
+        <span class="scan-timestamp">
+          <i class="fa-regular fa-clock"></i>
+          {{ run.timestamp }}
+        </span>
+        <span class="scan-conf-badge">{{ run.confidence_score }}%</span>
+      </div>
+      <div class="scan-diagnosis
+        {% if 'Healthy' in run.diagnosis_class %}healthy
+        {% elif 'Mild' in run.diagnosis_class %}mild
+        {% else %}severe{% endif %}">
+        {{ run.diagnosis_class }}
+      </div>
+      <div class="scan-status-text">{{ run.status }}</div>
+      <div class="scan-footer">
+        <form action="/delete_scan" method="POST" style="margin:0"
+          onsubmit="return confirm('Delete this scan record permanently?')">
+          <input type="hidden" name="scan_id" value="{{ run.id }}">
+          <button type="submit" class="btn-delete">
+            <i class="fa-regular fa-trash-can"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🔬</div>
+  <div class="empty-title">No Scans Yet</div>
+  <div class="empty-sub">
+    Your diagnostic history is empty.<br>
+    Head to the workbench to run your first leaf scan.
+  </div>
+  <a href="/" class="empty-cta">
+    <i class="fa-solid fa-microscope"></i> Start First Scan
+  </a>
+</div>
+{% endif %}
+
+{% if stats.total > 0 %}
+<script>
+  const hc = {{ stats.healthy }}, mc = {{ stats.mild }}, sc = {{ stats.severe }};
+  const histConf = [{% for r in history|reverse %}{{ r.confidence_score }},{% endfor %}];
+  const histLabels = [{% for r in history|reverse %}"#{{ loop.index }}",{% endfor %}];
+
+  // Donut Chart
+  new Chart(document.getElementById('distChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Healthy', 'Mild', 'Severe'],
+      datasets: [{
+        data: [hc, mc, sc],
+        backgroundColor: ['#22c55e', '#f59e0b', '#ef4444'],
+        borderWidth: 0,
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      cutout: '70%',
+      animation: { duration: 1000, easing: 'easeInOutQuart' },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Line Chart
+  new Chart(document.getElementById('confChart'), {
+    type: 'line',
+    data: {
+      labels: histLabels,
+      datasets: [{
+        label: 'Confidence (%)',
+        data: histConf,
+        borderColor: '#22c55e',
+        backgroundColor: 'rgba(34,197,94,0.08)',
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#22c55e',
+        pointBorderColor: '#070d0f',
+        pointBorderWidth: 2,
+        pointRadius: 5,
+        pointHoverRadius: 7
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 1000, easing: 'easeInOutQuart' },
+      scales: {
+        y: {
+          beginAtZero: false, min: 50, max: 100,
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { color: '#4a6478', font: { size: 11 } }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: '#4a6478', font: { size: 11 } }
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#141f2c',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#f0f8ff',
+          bodyColor: '#8ba5be',
+          padding: 10
+        }
+      }
+    }
+  });
+</script>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+*.so
+
+# Virtual environment
+venv/
+env/
+.venv/
+ENV/
+
+# Flask / app runtime
+instance/
+*.db
+*.sqlite3
+flask_session/
+
+# Uploaded/generated images (runtime artifacts)
+yellow_spot_detector/original.jpg
+yellow_spot_detector/heatmap.jpg
+yellow_spot_detector/static/uploads/
+
+# Large dataset folders (too big for GitHub)
+yellow_spot_detector/dataset/
+yellow_spot_detector/raw_data/
+
+# Trained model binary (large file — use Git LFS or store separately)
+# Comment out the line below if you want to include the model
+yellow_spot_detector/models/best_model.keras
+
+# Environment variables
+.env
+.env.*
+
+# IDE / OS
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
